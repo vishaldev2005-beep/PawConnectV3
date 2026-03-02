@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ReportStatus {
+  PENDING
+  VERIFIED
+  IN_PROGRESS
+  RESCUED
+  CLOSED
+}
+
+enum AnimalStatus {
+  AVAILABLE
+  ADOPTION_PENDING
+  ADOPTED
+  IN_CARE
+}
+
+enum AdoptionStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum SurrenderStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+}
+
+enum DonationStatus {
+  CREATED
+  PAID
+  FAILED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  phone     String?
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  strayReports          StrayReport[]
+  adoptionApplications  AdoptionApplication[]
+  surrenderRequests     SurrenderRequest[]
+  donations             Donation[]
+
+  @@map("users")
+}
+
+model StrayReport {
+  id          String       @id @default(cuid())
+  caseId      String       @unique
+  description String
+  imageUrl    String?
+  latitude    Float
+  longitude   Float
+  address     String?
+  status      ReportStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  reporterId  String
+  reporter    User         @relation(fields: [reporterId], references: [id])
+
+  animalId    String?
+  animal      Animal?      @relation(fields: [animalId], references: [id])
+
+  @@map("stray_reports")
+}
+
+model Animal {
+  id            String       @id @default(cuid())
+  name          String
+  breed         String?
+  estimatedAge  String?
+  gender        String?
+  weight        Float?
+  color         String?
+  healthStatus  String?
+  description   String?
+  imageUrl      String?
+  status        AnimalStatus @default(AVAILABLE)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  strayReports          StrayReport[]
+  adoptionApplications  AdoptionApplication[]
+
+  @@map("animals")
+}
+
+model AdoptionApplication {
+  id              String         @id @default(cuid())
+  applicantName   String
+  applicantEmail  String
+  applicantPhone  String
+  address         String
+  reason          String
+  hasExperience   Boolean        @default(false)
+  housingType     String?
+  status          AdoptionStatus @default(PENDING)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  animalId        String
+  animal          Animal         @relation(fields: [animalId], references: [id])
+
+  applicantId     String
+  applicant       User           @relation(fields: [applicantId], references: [id])
+
+  @@map("adoption_applications")
+}
+
+model SurrenderRequest {
+  id          String          @id @default(cuid())
+  ownerName   String
+  ownerEmail  String
+  ownerPhone  String
+  dogName     String
+  dogBreed    String?
+  dogAge      String?
+  reason      String
+  imageUrl    String?
+  entryFee    Float?
+  entryFeePaid Boolean        @default(false)
+  status      SurrenderStatus @default(PENDING)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  requesterId String
+  requester   User            @relation(fields: [requesterId], references: [id])
+
+  animalId    String?
+
+  @@map("surrender_requests")
+}
+
+model Donation {
+  id                  String         @id @default(cuid())
+  amount              Float
+  currency            String         @default("INR")
+  razorpayOrderId     String?        @unique
+  razorpayPaymentId   String?
+  razorpaySignature   String?
+  status              DonationStatus @default(CREATED)
+  donorName           String?
+  donorEmail          String?
+  donorPhone          String?
+  message             String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  donorId             String?
+  donor               User?          @relation(fields: [donorId], references: [id])
+
+  @@map("donations")
+}
+
+model Story {
+  id            String    @id @default(cuid())
+  title         String
+  slug          String    @unique
+  content       String
+  excerpt       String?
+  coverImageUrl String?
+  published     Boolean   @default(false)
+  publishedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("stories")
+}
