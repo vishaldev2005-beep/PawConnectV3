@@ -18,11 +18,12 @@ const statusTimeline: Record<string, { label: string; description: string }> = {
   PENDING: { label: 'Pending', description: 'Report received and awaiting review' },
   VERIFIED: { label: 'Verified', description: 'Report has been verified by our team' },
   IN_PROGRESS: { label: 'In Progress', description: 'Rescue team is on the way' },
+  IN_MEDICAL_CARE: { label: 'In Medical Care', description: 'The dog is receiving medical treatment' },
   RESCUED: { label: 'Rescued', description: 'The dog has been safely rescued' },
   CLOSED: { label: 'Closed', description: 'This case has been closed' },
 };
 
-const statusOrder = ['PENDING', 'VERIFIED', 'IN_PROGRESS', 'RESCUED', 'CLOSED'];
+const statusOrder = ['PENDING', 'VERIFIED', 'IN_PROGRESS', 'IN_MEDICAL_CARE', 'RESCUED', 'CLOSED'];
 
 function getStatusIndex(status: string): number {
   return statusOrder.indexOf(status);

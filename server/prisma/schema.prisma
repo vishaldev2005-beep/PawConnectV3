@@ -16,6 +16,7 @@ enum ReportStatus {
   PENDING
   VERIFIED
   IN_PROGRESS
+  IN_MEDICAL_CARE
   RESCUED
   CLOSED
 }

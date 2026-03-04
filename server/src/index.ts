@@ -11,6 +11,7 @@ import surrenderRoutes from './routes/surrender';
 import donationRoutes from './routes/donation';
 import storyRoutes from './routes/story';
 import adminRoutes from './routes/admin';
+import chatRoutes from './routes/chat';
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.use('/api/surrenders', surrenderRoutes);
 app.use('/api/donations', donationRoutes);
 app.use('/api/stories', storyRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/chat', chatRoutes);
 
 app.use(errorHandler);
 

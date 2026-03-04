@@ -9,7 +9,7 @@ export const createReportSchema = z.object({
 });
 
 export const updateReportStatusSchema = z.object({
-  status: z.enum(['PENDING', 'VERIFIED', 'IN_PROGRESS', 'RESCUED', 'CLOSED']),
+  status: z.enum(['PENDING', 'VERIFIED', 'IN_PROGRESS', 'IN_MEDICAL_CARE', 'RESCUED', 'CLOSED']),
 });
 
 export const linkAnimalSchema = z.object({

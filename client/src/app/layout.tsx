@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { Toaster } from 'react-hot-toast';
+import HelpChat from '@/components/chat/HelpChat';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
           {children}
+          <HelpChat />
         </AuthProvider>
       </body>
     </html>

@@ -15,6 +15,13 @@ interface LocationPickerProps {
   onChange: (location: LocationValue) => void;
 }
 
+interface GeocodeSuggestion {
+  lat: number;
+  lng: number;
+  place_name: string;
+  text: string;
+}
+
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
 // Default center: Kerala, India
@@ -25,9 +32,13 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const [address, setAddress] = useState(value?.address ?? '');
   const [searchQuery, setSearchQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<GeocodeSuggestion[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
   const [searching, setSearching] = useState(false);
 
   // Reverse geocode coordinates to get address
@@ -44,29 +55,47 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
     }
   }, []);
 
-  // Forward geocode search query to get coordinates
-  const forwardGeocode = useCallback(async (query: string) => {
-    if (!MAPBOX_TOKEN || !query.trim()) return null;
+  // Forward geocode — returns multiple suggestions
+  const fetchSuggestions = useCallback(async (query: string) => {
+    if (!MAPBOX_TOKEN || !query.trim()) {
+      setSuggestions([]);
+      setShowDropdown(false);
+      return;
+    }
     setSearching(true);
     try {
       const res = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&limit=1&country=in`
+        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_TOKEN}&limit=5&country=in`
       );
       const data = await res.json();
-      const feature = data.features?.[0];
-      if (feature) {
-        return {
-          lng: feature.center[0] as number,
-          lat: feature.center[1] as number,
-          address: feature.place_name as string,
-        };
-      }
-      return null;
+      const results: GeocodeSuggestion[] = (data.features || []).map(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (f: any) => ({
+          lat: f.center[1],
+          lng: f.center[0],
+          place_name: f.place_name,
+          text: f.text,
+        })
+      );
+      setSuggestions(results);
+      setShowDropdown(results.length > 0);
     } catch {
-      return null;
+      setSuggestions([]);
+      setShowDropdown(false);
     } finally {
       setSearching(false);
     }
+  }, []);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   // Place or move marker
@@ -138,16 +167,27 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Handle search
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const result = await forwardGeocode(searchQuery);
-    if (result) {
-      placeMarker(result.lat, result.lng);
-      setAddress(result.address);
-      map.current?.flyTo({ center: [result.lng, result.lat], zoom: 15 });
-      onChange({ lat: result.lat, lng: result.lng, address: result.address });
+  // Handle typing in search — debounced
+  const handleSearchInput = (query: string) => {
+    setSearchQuery(query);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!query.trim()) {
+      setSuggestions([]);
+      setShowDropdown(false);
+      return;
     }
+    debounceRef.current = setTimeout(() => fetchSuggestions(query), 300);
+  };
+
+  // Handle selecting a suggestion
+  const handleSelectSuggestion = (s: GeocodeSuggestion) => {
+    placeMarker(s.lat, s.lng);
+    setAddress(s.place_name);
+    setSearchQuery(s.place_name);
+    setShowDropdown(false);
+    setSuggestions([]);
+    map.current?.flyTo({ center: [s.lng, s.lat], zoom: 15 });
+    onChange({ lat: s.lat, lng: s.lng, address: s.place_name });
   };
 
   // Fallback if no Mapbox token
@@ -165,23 +205,50 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
 
   return (
     <div className="w-full space-y-3">
-      {/* Search bar */}
-      <form onSubmit={handleSearch} className="flex gap-2">
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search a location... (e.g., MG Road, Kochi)"
-          className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm placeholder:text-gray-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
-        />
-        <button
-          type="submit"
-          disabled={searching}
-          className="shrink-0 rounded-md bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
-        >
-          {searching ? '...' : 'Search'}
-        </button>
-      </form>
+      {/* Search bar with autocomplete */}
+      <div className="relative" ref={dropdownRef}>
+        <div className="relative">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => handleSearchInput(e.target.value)}
+            onFocus={() => suggestions.length > 0 && setShowDropdown(true)}
+            placeholder="Search a location... (e.g., MG Road, Kochi)"
+            className="block w-full rounded-md border border-gray-300 px-3 py-2 pr-9 text-sm placeholder:text-gray-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
+          />
+          {searching && (
+            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
+            </div>
+          )}
+        </div>
+
+        {showDropdown && (
+          <ul className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+            {suggestions.map((s, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => handleSelectSuggestion(s)}
+                  className="flex w-full items-start gap-2 px-3 py-2 text-left text-sm hover:bg-amber-50 transition-colors"
+                >
+                  <svg
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-500"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={2}
+                    stroke="currentColor"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                  </svg>
+                  <span className="text-gray-700">{s.place_name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {/* Map */}
       <div

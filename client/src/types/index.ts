@@ -20,7 +20,7 @@ export interface StrayReport {
   latitude: number;
   longitude: number;
   address?: string;
-  status: 'PENDING' | 'VERIFIED' | 'IN_PROGRESS' | 'RESCUED' | 'CLOSED';
+  status: 'PENDING' | 'VERIFIED' | 'IN_PROGRESS' | 'IN_MEDICAL_CARE' | 'RESCUED' | 'CLOSED';
   createdAt: string;
   updatedAt: string;
   reporterId: string;

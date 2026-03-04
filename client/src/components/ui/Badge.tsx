@@ -33,6 +33,7 @@ const statusVariantMap: Record<string, BadgeVariant> = {
   PENDING: 'yellow',
   ACKNOWLEDGED: 'blue',
   IN_PROGRESS: 'blue',
+  IN_MEDICAL_CARE: 'purple',
   RESCUED: 'green',
   CLOSED: 'red',
 
